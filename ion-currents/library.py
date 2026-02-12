@@ -303,10 +303,11 @@ def boundary_plot_point(axes, x, *args, **kwargs):
 class ModelCVODESolver(pints.ForwardModel):
     """A forward model that runs simulations with CVODE."""
 
-    def __init__(self, modelfile, protocol, parameters:list):
+    def __init__(self, modelfile, protocolfile, parameters:list):
 
         # Load a model, and isolate the HH ion current model part
         model = myokit.load_model(modelfile)
+        protocol = myokit.load_protocol(protocolfile)
         self.parameters = parameters
 
         # Create a CVODE Simulation
@@ -315,14 +316,14 @@ class ModelCVODESolver(pints.ForwardModel):
     def n_parameters(self):
         return len(self.parameters)
 
-    def simulate(self, parameters:dict, times, logcurrent='ina.INa'):
+    def simulate(self, parameter_values:list, times, logcurrent='ina.INa'):
 
         # Reset to default time and state
         self.sim.reset()
 
-        # Apply parameters
-        for key, value in parameters.items():
-            self.sim.set_constant(key, value)
+        # Apply parameter_values
+        for p, v in zip(self.parameters, parameter_values):
+            self.sim.set_constant(p, v)
 
         # Run
         tmax = times[-1] + (times[-1] - times[-2])
@@ -330,7 +331,7 @@ class ModelCVODESolver(pints.ForwardModel):
             log = self.sim.run(tmax, log_times=times, log=[logcurrent])
             return log[logcurrent]
         except myokit.SimulationError:
-            print('Error evaluating with parameters: ' + str(parameters))
+            print('Error evaluating with parameters: ' + str(parameter_values))
             return np.nan * times
 
 

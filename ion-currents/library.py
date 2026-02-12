@@ -303,12 +303,13 @@ def boundary_plot_point(axes, x, *args, **kwargs):
 class ModelCVODESolver(pints.ForwardModel):
     """A forward model that runs simulations with CVODE."""
 
-    def __init__(self, modelfile, protocolfile, parameters:list):
+    def __init__(self, modelfile, protocolfile, parameters:list, logvariables=['ina.INa']):
 
         # Load a model, and isolate the HH ion current model part
         model = myokit.load_model(modelfile)
         protocol = myokit.load_protocol(protocolfile)
         self.parameters = parameters
+        self.logvariables = logvariables
 
         # Create a CVODE Simulation
         self.sim = myokit.Simulation(model, protocol)
@@ -316,7 +317,10 @@ class ModelCVODESolver(pints.ForwardModel):
     def n_parameters(self):
         return len(self.parameters)
 
-    def simulate(self, parameter_values:list, times, logcurrent='ina.INa'):
+    def n_outputs(self):
+        return len(self.logvariables)
+
+    def simulate(self, parameter_values:list, times):
 
         # Reset to default time and state
         self.sim.reset()
@@ -328,11 +332,14 @@ class ModelCVODESolver(pints.ForwardModel):
         # Run
         tmax = times[-1] + (times[-1] - times[-2])
         try:
-            log = self.sim.run(tmax, log_times=times, log=[logcurrent])
-            return log[logcurrent]
+            log = self.sim.run(tmax, log_times=times, log=self.logvariables)
+            output_array = np.empty((len(times), self.n_outputs()))
+            for i, var in enumerate(self.logvariables):
+                output_array[:, i] = log[var]
+            return output_array
         except myokit.SimulationError:
             print('Error evaluating with parameters: ' + str(parameter_values))
-            return np.nan * times
+            return np.full((len(times),self.n_output()), np.nan)
 
 
 class ModelHHSolver(pints.ForwardModel):
